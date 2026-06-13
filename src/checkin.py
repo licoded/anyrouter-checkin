@@ -42,15 +42,35 @@ DEFAULT_USER_AGENT = (
     "Chrome/131.0.0.0 Safari/537.36"
 )
 
-# NewAPI 默认 500000 quota = $1
+# NewAPI 默认 500000 quota = $1（运行时从 /api/status 动态读取真实值）
 QUOTA_PER_UNIT = 500000
 
 
-def quota_to_usd(quota) -> str:
+def fetch_quota_per_unit(upstream: str, cookie_engine: CookieEngine) -> int:
+    """从站点 /api/status 读取真实的 quota_per_unit，失败则用默认值。"""
+    try:
+        acw = cookie_engine.get_cookie()
+        status, data = make_request(
+            f"{upstream}/api/status",
+            method="GET",
+            cookie=acw,
+        )
+        if status == 200:
+            d = data.get("data", {})
+            val = d.get("quota_per_unit")
+            if val:
+                logger.debug("从 /api/status 读取 quota_per_unit=%s", val)
+                return int(val)
+    except Exception as e:
+        logger.debug("读取 quota_per_unit 失败，用默认值: %s", e)
+    return QUOTA_PER_UNIT
+
+
+def quota_to_usd(quota, per_unit: int = QUOTA_PER_UNIT) -> str:
     """将 NewAPI quota 换算为美元显示。"""
     try:
         q = float(quota)
-        return f"${q / QUOTA_PER_UNIT:.2f}"
+        return f"${q / per_unit:.2f}"
     except (ValueError, TypeError):
         return str(quota)
 
@@ -174,7 +194,8 @@ def check_in(account: dict, upstream: str, cookie_engine: CookieEngine) -> dict:
         return {"success": False, "message": f"HTTP {status}: {message}", "account": name}
 
 
-def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine) -> dict:
+def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine,
+                  per_unit: int = QUOTA_PER_UNIT) -> dict:
     """
     查询单个账号的余额信息。
 
@@ -182,6 +203,7 @@ def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine) -> 
         account: {"name": "账号1", "session_cookie": "xxx", "user_id": "184391"}
         upstream: 上游 URL
         cookie_engine: cookie 引擎实例
+        per_unit: quota 换算率（默认 500000，即 50万=$1）
 
     Returns:
         {"account": str, "balance": str, "info": dict}
@@ -217,9 +239,9 @@ def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine) -> 
         balance = user_data.get("quota", user_data.get("balance", "未知"))
         used = user_data.get("used_quota", user_data.get("used", "未知"))
         logger.info("[%s] 💰 余额: %s (%s) | 已用: %s (%s)",
-                    name, balance, quota_to_usd(balance), used, quota_to_usd(used))
-        return {"account": name, "balance": f"{balance} ({quota_to_usd(balance)})",
-                "used": f"{used} ({quota_to_usd(used)})", "info": user_data}
+                    name, balance, quota_to_usd(balance, per_unit), used, quota_to_usd(used, per_unit))
+        return {"account": name, "balance": f"{balance} ({quota_to_usd(balance, per_unit)})",
+                "used": f"{used} ({quota_to_usd(used, per_unit)})", "info": user_data}
     else:
         logger.warning("[%s] 查询余额失败: HTTP %d", name, status)
         return {"account": name, "balance": f"查询失败 (HTTP {status})", "info": {}}
@@ -259,10 +281,17 @@ def main():
         cache_ttl_seconds=proxy_conf.get("cache_ttl_minutes", 30) * 60,
     )
 
+    # 动态读取换算率（仅查询余额时需要）
+    per_unit = QUOTA_PER_UNIT
+    if args.query_balance:
+        per_unit = fetch_quota_per_unit(upstream, cookie_engine)
+
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     logger.info("=" * 60)
     logger.info("AnyRouter %s - %s", "余额查询" if args.query_balance else "自动签到", now)
     logger.info("共 %d 个账号，上游: %s", len(accounts), upstream)
+    if args.query_balance:
+        logger.info("换算率: %d quota = $1", per_unit)
     logger.info("=" * 60)
 
     if args.dry_run:
@@ -278,7 +307,7 @@ def main():
 
         if args.query_balance:
             if not args.dry_run:
-                result = query_balance(account, upstream, cookie_engine)
+                result = query_balance(account, upstream, cookie_engine, per_unit)
                 results.append(result)
             continue
 
