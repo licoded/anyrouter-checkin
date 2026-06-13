@@ -26,11 +26,18 @@ echo "=========================================="
 echo ""
 echo "[1/4] 检查依赖..."
 
-if ! command -v python3 &>/dev/null; then
-    echo "✖ 未找到 python3，请先安装: apt install python3"
+# 优先使用 uv 管理的 venv (Python 3.12)
+if [ -d ".venv" ]; then
+    PYBIN="$PROJECT_DIR/.venv/bin/python"
+    echo "  ✔ 使用 uv venv: $($PYBIN --version)"
+elif command -v python3 &>/dev/null; then
+    PYBIN="python3"
+    echo "  ✔ 使用系统 python3: $(python3 --version) (建议用 uv)"
+else
+    echo "✖ 未找到 python，请先装 uv: https://docs.astral.sh/uv/"
     exit 1
 fi
-echo "  ✔ python3: $(python3 --version)"
+export PYBIN
 
 if ! command -v node &>/dev/null; then
     echo "  ✖ 未找到 node（cookie 计算依赖它）"
@@ -63,11 +70,11 @@ fi
 # ── 3. 测试签到 ──
 echo ""
 echo "[3/4] 测试签到脚本..."
-if python3 src/checkin.py --query-balance >/dev/null 2>&1; then
+if $PYBIN src/checkin.py --query-balance >/dev/null 2>&1; then
     echo "  ✔ 签到脚本运行正常"
 else
     echo "  ⚠ 签到脚本测试未通过，请检查 config.json 配置"
-    echo "  手动测试: python3 src/checkin.py --query-balance -v"
+    echo "  手动测试: $PYBIN src/checkin.py --query-balance -v"
 fi
 
 # ── 4. 配置 cron 定时任务 ──
@@ -78,7 +85,13 @@ echo "[4/4] 配置定时任务（每天北京时间 08:00 签到）..."
 # 且必须 cd 进项目目录，否则相对路径 config/config.json 找不到
 NODE_BIN_DIR="$HOME/.volta/bin"
 CRON_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$NODE_BIN_DIR"
-CRON_CMD="0 0 * * * cd $PROJECT_DIR && PATH=$CRON_PATH /usr/bin/python3 src/checkin.py >> checkin.log 2>&1"
+# 优先 uv venv 的 python，回退系统 python3
+if [ -d "$PROJECT_DIR/.venv" ]; then
+    CRON_PY="$PROJECT_DIR/.venv/bin/python"
+else
+    CRON_PY="/usr/bin/python3"
+fi
+CRON_CMD="0 0 * * * cd $PROJECT_DIR && PATH=$CRON_PATH $CRON_PY src/checkin.py >> checkin.log 2>&1"
 
 # 检查是否已存在
 if crontab -l 2>/dev/null | grep -qF "$PROJECT_DIR/src/checkin.py"; then
@@ -95,8 +108,8 @@ echo "  ✅ 部署完成！"
 echo "=========================================="
 echo ""
 echo "常用命令："
-echo "  手动签到:     python3 $PROJECT_DIR/src/checkin.py"
-echo "  查询余额:     python3 $PROJECT_DIR/src/checkin.py --query-balance"
+echo "  手动签到:     $PYBIN $PROJECT_DIR/src/checkin.py"
+echo "  查询余额:     $PYBIN $PROJECT_DIR/src/checkin.py --query-balance"
 echo "  启动反向代理: python3 $PROJECT_DIR/src/proxy.py"
 echo "  查看日志:     tail -f $PROJECT_DIR/checkin.log"
 echo "  查看定时任务: crontab -l"
