@@ -238,10 +238,10 @@ def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine,
         user_data = data.get("data", data)
         balance = user_data.get("quota", user_data.get("balance", "未知"))
         used = user_data.get("used_quota", user_data.get("used", "未知"))
-        logger.info("[%s] 💰 余额: %s (%s) | 已用: %s (%s)",
-                    name, balance, quota_to_usd(balance, per_unit), used, quota_to_usd(used, per_unit))
-        return {"account": name, "balance": f"{balance} ({quota_to_usd(balance, per_unit)})",
-                "used": f"{used} ({quota_to_usd(used, per_unit)})", "info": user_data}
+        bal_usd = quota_to_usd(balance, per_unit)
+        used_usd = quota_to_usd(used, per_unit)
+        logger.info("[%s] 💰 余额: %s | 已用: %s", name, bal_usd, used_usd)
+        return {"account": name, "balance": bal_usd, "used": used_usd, "info": user_data}
     else:
         logger.warning("[%s] 查询余额失败: HTTP %d", name, status)
         return {"account": name, "balance": f"查询失败 (HTTP {status})", "info": {}}
