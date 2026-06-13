@@ -48,6 +48,20 @@ DEFAULT_USER_AGENT = (
 QUOTA_PER_UNIT = 500000
 
 
+def log_blank(n: int = 1):
+    """写真正的空行（无时间戳）到日志文件和终端。"""
+    root = logging.getLogger()
+    if not root.handlers:
+        return
+    for h in root.handlers:
+        try:
+            if hasattr(h, "stream"):
+                h.stream.write("\n" * n)
+                h.stream.flush()
+        except Exception:
+            pass
+
+
 def fetch_quota_per_unit(upstream: str, cookie_engine: CookieEngine,
                          http_proxy: str = "") -> int:
     """从站点 /api/status 读取真实的 quota_per_unit，失败则用默认值。"""
@@ -314,7 +328,7 @@ def main():
     fh.setFormatter(log_format)
     root_logger.addHandler(fh)
     # 运行分隔符：每次运行之间清晰分隔
-    logger.info("")
+    log_blank()
     logger.info("=" * 60)
     logger.info(">>> 新一次运行 <<<")
     logger.info("=" * 60)
@@ -360,7 +374,7 @@ def main():
     results = []
 
     for i, account in enumerate(accounts, 1):
-        logger.info("")
+        log_blank()
         logger.info("-----> [%d/%d] %s", i, len(accounts), account.get("name", f"账号{i}"))
 
         if args.query_balance:
@@ -387,7 +401,7 @@ def main():
             time.sleep(2)
 
     # 汇总
-    logger.info("")
+    log_blank()
     logger.info("=" * 60)
     if args.query_balance:
         logger.info("余额查询完成:")
