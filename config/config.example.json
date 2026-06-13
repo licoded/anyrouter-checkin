@@ -1,0 +1,20 @@
+{
+  "accounts": [
+    {
+      "name": "账号1",
+      "session_cookie": "你的session值（浏览器F12→Application→Cookies→session）",
+      "user_id": "你的用户ID"
+    },
+    {
+      "name": "账号2",
+      "session_cookie": "你的session值",
+      "user_id": "你的用户ID"
+    }
+  ],
+  "proxy": {
+    "host": "0.0.0.0",
+    "port": 8000,
+    "upstream": "https://anyrouter.top",
+    "cache_ttl_minutes": 30
+  }
+}
