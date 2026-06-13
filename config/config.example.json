@@ -1,0 +1,18 @@
+{
+  "accounts": [
+    {
+      "name": "账号1",
+      "session_cookie": "你的session值"
+    },
+    {
+      "name": "账号2",
+      "session_cookie": "你的session值"
+    }
+  ],
+  "proxy": {
+    "host": "0.0.0.0",
+    "port": 8000,
+    "upstream": "https://anyrouter.top",
+    "cache_ttl_minutes": 30
+  }
+}
