@@ -19,6 +19,8 @@ AnyRouter 自动签到脚本
   (UTC 0:00 = 北京时间 08:00)
 """
 
+from __future__ import annotations
+
 import sys
 import os
 import json
@@ -46,13 +48,15 @@ DEFAULT_USER_AGENT = (
 QUOTA_PER_UNIT = 500000
 
 
-def fetch_quota_per_unit(upstream: str, cookie_engine: CookieEngine) -> int:
+def fetch_quota_per_unit(upstream: str, cookie_engine: CookieEngine,
+                         http_proxy: str = "") -> int:
     """从站点 /api/status 读取真实的 quota_per_unit，失败则用默认值。"""
     try:
         acw = cookie_engine.get_cookie()
         status, data = make_request(
             f"{upstream}/api/status",
             method="GET",
+            http_proxy=http_proxy,
             cookie=acw,
         )
         if status == 200:
@@ -88,7 +92,8 @@ def load_config(config_path: str) -> dict:
 
 def make_request(url: str, method: str = "GET",
                  cookie: str = "", extra_headers: dict = None,
-                 body: bytes = None, timeout: int = 30) -> tuple:
+                 body: bytes = None, timeout: int = 30,
+                 http_proxy: str = "") -> tuple:
     """
     发起 HTTP 请求，返回 (status_code, response_body_dict)。
 
@@ -106,8 +111,13 @@ def make_request(url: str, method: str = "GET",
         headers.update(extra_headers)
 
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    if http_proxy:
+        opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": http_proxy, "https": http_proxy}))
+    else:
+        opener = urllib.request.build_opener()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = resp.read()
             if raw[:2] == b"\x1f\x8b":
                 text = gzip.decompress(raw).decode("utf-8", errors="replace")
@@ -131,7 +141,8 @@ def make_request(url: str, method: str = "GET",
         return 0, {"error": str(e)}
 
 
-def check_in(account: dict, upstream: str, cookie_engine: CookieEngine) -> dict:
+def check_in(account: dict, upstream: str, cookie_engine: CookieEngine,
+              http_proxy: str = "") -> dict:
     """
     执行单个账号的签到。
 
@@ -171,6 +182,7 @@ def check_in(account: dict, upstream: str, cookie_engine: CookieEngine) -> dict:
     status, data = make_request(
         sign_in_url,
         method="POST",
+        http_proxy=http_proxy,
         cookie=full_cookie,
         extra_headers=headers,
         body=b"",
@@ -195,7 +207,7 @@ def check_in(account: dict, upstream: str, cookie_engine: CookieEngine) -> dict:
 
 
 def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine,
-                  per_unit: int = QUOTA_PER_UNIT) -> dict:
+                  per_unit: int = QUOTA_PER_UNIT, http_proxy: str = "") -> dict:
     """
     查询单个账号的余额信息。
 
@@ -230,6 +242,7 @@ def query_balance(account: dict, upstream: str, cookie_engine: CookieEngine,
     status, data = make_request(
         self_url,
         method="GET",
+        http_proxy=http_proxy,
         cookie=full_cookie,
         extra_headers=headers,
     )
@@ -270,6 +283,7 @@ def main():
     accounts = config.get("accounts", [])
     proxy_conf = config.get("proxy", {})
     upstream = proxy_conf.get("upstream", "https://anyrouter.top").rstrip("/")
+    http_proxy = proxy_conf.get("http_proxy", "")
 
     if not accounts:
         logger.error("配置文件中没有账号信息，请检查 config/config.json")
@@ -279,17 +293,19 @@ def main():
     cookie_engine = CookieEngine(
         upstream=upstream,
         cache_ttl_seconds=proxy_conf.get("cache_ttl_minutes", 30) * 60,
+        http_proxy=http_proxy,
     )
 
     # 动态读取换算率（仅查询余额时需要）
     per_unit = QUOTA_PER_UNIT
     if args.query_balance:
-        per_unit = fetch_quota_per_unit(upstream, cookie_engine)
+        per_unit = fetch_quota_per_unit(upstream, cookie_engine, http_proxy)
 
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     logger.info("=" * 60)
     logger.info("AnyRouter %s - %s", "余额查询" if args.query_balance else "自动签到", now)
     logger.info("共 %d 个账号，上游: %s", len(accounts), upstream)
+    logger.info("HTTP 代理: %s", http_proxy if http_proxy else "直连")
     if args.query_balance:
         logger.info("换算率: %d quota = $1", per_unit)
     logger.info("=" * 60)
@@ -307,7 +323,7 @@ def main():
 
         if args.query_balance:
             if not args.dry_run:
-                result = query_balance(account, upstream, cookie_engine, per_unit)
+                result = query_balance(account, upstream, cookie_engine, per_unit, http_proxy)
                 results.append(result)
             continue
 
@@ -317,7 +333,7 @@ def main():
             success_count += 1
             continue
 
-        result = check_in(account, upstream, cookie_engine)
+        result = check_in(account, upstream, cookie_engine, http_proxy)
         results.append(result)
         if result["success"]:
             success_count += 1

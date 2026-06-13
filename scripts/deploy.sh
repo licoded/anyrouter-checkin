@@ -74,7 +74,11 @@ fi
 echo ""
 echo "[4/4] 配置定时任务（每天北京时间 08:00 签到）..."
 
-CRON_CMD="0 0 * * * /usr/bin/python3 $PROJECT_DIR/src/checkin.py >> $PROJECT_DIR/checkin.log 2>&1"
+# cron 环境的 PATH 极简，需显式包含 volta 的 node 路径；
+# 且必须 cd 进项目目录，否则相对路径 config/config.json 找不到
+NODE_BIN_DIR="$HOME/.volta/bin"
+CRON_PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$NODE_BIN_DIR"
+CRON_CMD="0 0 * * * cd $PROJECT_DIR && PATH=$CRON_PATH /usr/bin/python3 src/checkin.py >> checkin.log 2>&1"
 
 # 检查是否已存在
 if crontab -l 2>/dev/null | grep -qF "$PROJECT_DIR/src/checkin.py"; then

@@ -14,6 +14,8 @@ CC-Switch 配置：
   请求地址 → http://localhost:8000（替代 https://anyrouter.top）
 """
 
+from __future__ import annotations
+
 import sys
 import os
 import json
@@ -169,6 +171,7 @@ def serve(host: str = "0.0.0.0", port: int = 8000,
     ProxyHandler.cookie_engine = CookieEngine(
         upstream=upstream,
         cache_ttl_seconds=cache_ttl,
+        http_proxy=http_proxy,
     )
     ProxyHandler.upstream = upstream
 
@@ -191,6 +194,7 @@ def main():
     parser.add_argument("--port", type=int, default=8000, help="监听端口 (默认 8000)")
     parser.add_argument("--upstream", default="https://anyrouter.top", help="上游 URL")
     parser.add_argument("--cache-ttl", type=int, default=1800, help="Cookie 缓存时间(秒, 默认 1800)")
+    parser.add_argument("--proxy", default="", help="HTTP 代理地址 (如 http://127.0.0.1:7897)")
     parser.add_argument("--verbose", "-v", action="store_true", help="详细日志")
     args = parser.parse_args()
 
@@ -200,7 +204,7 @@ def main():
         datefmt="%H:%M:%S",
     )
 
-    serve(host=args.host, port=args.port, upstream=args.upstream, cache_ttl=args.cache_ttl)
+    serve(host=args.host, port=args.port, upstream=args.upstream, cache_ttl=args.cache_ttl, http_proxy=args.proxy)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,8 @@ acw_sc_v2 动态 Cookie 计算引擎
   5. 缓存 cookie（默认 30 分钟 TTL）
 """
 
+from __future__ import annotations
+
 import re
 import time
 import gzip
@@ -65,17 +67,25 @@ class CookieEngine:
     """acw_sc_v2 动态 Cookie 计算引擎，带缓存。"""
 
     def __init__(self, upstream: str = "https://anyrouter.top",
-                 cache_ttl_seconds: int = 1800):
+                 cache_ttl_seconds: int = 1800,
+                 http_proxy: str = ""):
         """
-        Args:
-            upstream: 上游 URL，如 https://anyrouter.top
+        Args://anyrouter.top
             cache_ttl_seconds: cookie 缓存时间（秒），默认 30 分钟
+            http_proxy: HTTP 代理地址（如 http://127.0.0.1:7897），为空则直连
         """
         self.upstream = upstream.rstrip("/")
         self.cache_ttl = cache_ttl_seconds
+        self.http_proxy = http_proxy
         self._cached_cookie = None
         self._cache_expire_at = 0.0
         self._node_bin = shutil.which("node")
+        # 构造带代理的 opener
+        if http_proxy:
+            proxy_handler = urllib.request.ProxyHandler({"http": http_proxy, "https": http_proxy})
+            self._opener = urllib.request.build_opener(proxy_handler)
+        else:
+            self._opener = urllib.request.build_opener()
 
     def get_cookie(self, force_refresh: bool = False) -> str | None:
         """
@@ -163,7 +173,7 @@ class CookieEngine:
                     "Accept-Encoding": "gzip, deflate",
                 },
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
+            with self._opener.open(req, timeout=15) as resp:
                 raw = resp.read()
                 if raw[:2] == b"\x1f\x8b":
                     return gzip.decompress(raw).decode("utf-8", errors="replace")
