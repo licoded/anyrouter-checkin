@@ -49,17 +49,31 @@ QUOTA_PER_UNIT = 500000
 
 
 def log_blank(n: int = 1):
-    """写真正的空行（无时间戳）到日志文件和终端。"""
+    """写真正的空行（无时间戳），仅到日志文件，不在终端显示。"""
     root = logging.getLogger()
     if not root.handlers:
         return
     for h in root.handlers:
-        try:
-            if hasattr(h, "stream"):
+        if isinstance(h, logging.FileHandler):
+            try:
                 h.stream.write("\n" * n)
                 h.stream.flush()
-        except Exception:
-            pass
+            except Exception:
+                pass
+
+
+def _file_log(msg: str, level: int = logging.INFO):
+    """写一行带时间戳的日志，仅到日志文件，不在终端显示。"""
+    root = logging.getLogger()
+    if not root.handlers:
+        return
+    record = logging.LogRecord("checkin", level, "", 0, msg, None, None)
+    for h in root.handlers:
+        if isinstance(h, logging.FileHandler):
+            try:
+                h.emit(record)
+            except Exception:
+                pass
 
 
 def fetch_quota_per_unit(upstream: str, cookie_engine: CookieEngine,
@@ -327,12 +341,12 @@ def main():
     fh = logging.FileHandler(log_file, encoding="utf-8")
     fh.setFormatter(log_format)
     root_logger.addHandler(fh)
-    # 运行分隔符：每次运行之间清晰分隔
-    log_blank()
-    logger.info("=" * 60)
-    logger.info(">>> 新一次运行 <<<")
-    logger.info("=" * 60)
-    logger.info("日志文件: %s", log_file)
+    # 运行分隔符：仅写入日志文件，不在终端显示
+    log_blank(3)  # 开头三个空行
+    _file_log("=" * 60)
+    _file_log(">>> 新一次运行 <<<")
+    _file_log("=" * 60)
+    _file_log("日志文件: %s" % log_file)
 
     # 加载配置
     config = load_config(args.config)
