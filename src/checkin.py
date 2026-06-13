@@ -313,6 +313,11 @@ def main():
     fh = logging.FileHandler(log_file, encoding="utf-8")
     fh.setFormatter(log_format)
     root_logger.addHandler(fh)
+    # 运行分隔符：每次运行之间清晰分隔
+    logger.info("")
+    logger.info("=" * 60)
+    logger.info(">>> 新一次运行 <<<")
+    logger.info("=" * 60)
     logger.info("日志文件: %s", log_file)
 
     # 加载配置

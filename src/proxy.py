@@ -165,7 +165,8 @@ class ProxyHandler(BaseHTTPRequestHandler):
 
 def serve(host: str = "0.0.0.0", port: int = 8000,
           upstream: str = "https://anyrouter.top",
-          cache_ttl: int = 1800):
+          cache_ttl: int = 1800,
+          http_proxy: str = ""):
     """启动反向代理服务。"""
     # 设置共享状态
     ProxyHandler.cookie_engine = CookieEngine(
