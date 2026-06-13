@@ -79,7 +79,7 @@ fi
 
 # ── 4. 配置 cron 定时任务 ──
 echo ""
-echo "[4/4] 配置定时任务（每天北京时间 08:00 签到）..."
+echo "[4/4] 配置定时任务（每天北京时间 08:30 签到）..."
 
 # cron 环境的 PATH 极简，需显式包含 volta 的 node 路径；
 # 且必须 cd 进项目目录，否则相对路径 config/config.json 找不到
@@ -91,7 +91,7 @@ if [ -d "$PROJECT_DIR/.venv" ]; then
 else
     CRON_PY="/usr/bin/python3"
 fi
-CRON_CMD="0 0 * * * cd $PROJECT_DIR && PATH=$CRON_PATH $CRON_PY src/checkin.py >> checkin.log 2>&1"
+CRON_CMD="30 8 * * * cd $PROJECT_DIR && PATH=$CRON_PATH $CRON_PY src/checkin.py > /dev/null 2>&1"
 
 # 检查是否已存在
 if crontab -l 2>/dev/null | grep -qF "$PROJECT_DIR/src/checkin.py"; then
@@ -99,7 +99,7 @@ if crontab -l 2>/dev/null | grep -qF "$PROJECT_DIR/src/checkin.py"; then
 else
     (crontab -l 2>/dev/null; echo "$CRON_CMD") | crontab -
     echo "  ✔ 已添加 cron: $CRON_CMD"
-    echo "  (UTC 0:00 = 北京时间 08:00)"
+    echo "  (服务器时区 Asia/Shanghai CST, 30 8 = 北京时间 08:30)"
 fi
 
 echo ""

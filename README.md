@@ -42,8 +42,9 @@ python3 src/proxy.py
 # 编辑 crontab
 crontab -e
 
-# 每天北京时间 08:00 签到（UTC 0:00）
-0 0 * * * /usr/bin/python3 /path/to/src/checkin.py >> /path/to/checkin.log 2>&1
+# 每天北京时间 08:30 签到（注意：cron 时间取决于服务器时区，下面假设 CST）
+# 日志由脚本自动写入 checkin.log，cron 只需丢弃 stdout
+30 8 * * * cd /path/to/anyrouter && PATH=/root/.volta/bin:$PATH /path/to/.venv/bin/python src/checkin.py > /dev/null 2>&1
 ```
 
 ## 项目结构

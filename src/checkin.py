@@ -79,12 +79,35 @@ def quota_to_usd(quota, per_unit: int = QUOTA_PER_UNIT) -> str:
         return str(quota)
 
 
+def find_config(explicit: str = "") -> str:
+    """按优先级查找配置文件：--config > $ANSROUTER_CONFIG > 当前目录 > ~/.config/anyrouter/"""
+    candidates = []
+    if explicit:
+        candidates.append(explicit)
+    env_path = os.environ.get("ANSROUTER_CONFIG", "")
+    if env_path:
+        candidates.append(env_path)
+    candidates.append("config/config.json")  # 当前目录
+    candidates.append(os.path.expanduser("~/.config/anyrouter/config.json"))
+    for path in candidates:
+        if path and os.path.exists(path):
+            return path
+    return explicit or "config/config.json"  # 返回默认值，load 时报错
+
+
 def load_config(config_path: str) -> dict:
-    """加载配置文件。"""
+    """加载配置文件（若不存在则自动查找）。"""
     if not os.path.exists(config_path):
-        logger.error("配置文件不存在: %s", config_path)
-        logger.info("请复制 config/config.example.json → config/config.json 并填写你的账号信息")
-        sys.exit(1)
+        # 自动查找
+        found = find_config(config_path)
+        if found != config_path and os.path.exists(found):
+            logger.debug("配置文件自动定位到: %s", found)
+            config_path = found
+        else:
+            logger.error("配置文件不存在: %s", config_path)
+            logger.info("查找位置: --config / $ANSROUTER_CONFIG / ./config/config.json / ~/.config/anyrouter/config.json")
+            logger.info("请复制 config/config.example.json 并填写你的账号信息")
+            sys.exit(1)
 
     with open(config_path, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -272,11 +295,25 @@ def main():
                         help="详细日志")
     args = parser.parse_args()
 
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.INFO,
-        format="%(asctime)s [%(levelname)s] %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
+    # 日志同时输出到终端和 checkin.log 文件（手动/自动签到都有记录）
+    log_level = logging.DEBUG if args.verbose else logging.INFO
+    log_format = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
+    # 日志写到固定用户目录（不随运行位置变），可通过 $ANSROUTER_LOG_DIR 覆盖
+    _prodname = chr(97)+chr(110)+chr(121)+"router"
+    _log_dir = os.environ.get("ANSROUTER_LOG_DIR") or os.path.join(os.path.expanduser("~"), ".local", "share", _prodname)
+    os.makedirs(_log_dir, exist_ok=True)
+    log_file = os.path.join(_log_dir, "checkin.log")
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+    # 终端输出
+    sh = logging.StreamHandler()
+    sh.setFormatter(log_format)
+    root_logger.addHandler(sh)
+    # 文件输出（追加模式）
+    fh = logging.FileHandler(log_file, encoding="utf-8")
+    fh.setFormatter(log_format)
+    root_logger.addHandler(fh)
+    logger.info("日志文件: %s", log_file)
 
     # 加载配置
     config = load_config(args.config)
