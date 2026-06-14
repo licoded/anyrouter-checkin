@@ -1,6 +1,6 @@
 [project]
 name = "anyrouter-checkin"
-version = "0.1.0"
+version = "0.2.0"
 description = "AnyRouter acw_sc__v2 dynamic cookie + auto check-in + CC-Switch balance proxy"
 requires-python = ">=3.11"
 dependencies = []
@@ -8,6 +8,7 @@ dependencies = []
 [project.scripts]
 anyrouter-checkin = "src.checkin:main"
 anyrouter-proxy = "src.proxy:main"
+hotaru-checkin = "src.checkin_hotaru:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,10 @@
+{
+  "accounts": [
+    {
+      "name": "主账号",
+      "session_cookie": "你的session值（浏览器F12→Application→Cookies→session）",
+      "user_id": "你的用户ID"
+    }
+  ],
+  "upstream": "https://hotaruapi.com"
+}

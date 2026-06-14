@@ -9,6 +9,7 @@ venv/
 
 # Config with secrets
 config/config.json
+config/config_hotaru.json
 
 # Logs
 *.log
